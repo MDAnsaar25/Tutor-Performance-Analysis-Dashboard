@@ -64,7 +64,7 @@ html, body, [class*="css"] {
 # ── Load Data ──
 @st.cache_data
 def load_data():
-    df = pd.read_csv('Teaching_Quality_Evaluation_CEMP.csv')
+    df = pd.read_csv('data\Teaching_Quality_Evaluation_CEMP.csv')
 
     df['Performance_Score'] = (
         (df['Teacher_Evaluation_Score'] / 10 * 100 * 0.40) +

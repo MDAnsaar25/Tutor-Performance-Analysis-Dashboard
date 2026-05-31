@@ -186,7 +186,7 @@ st.markdown("""
     border-right: 1px solid #1e2230 !important;
 }
 
-/* Sidebar toggle button hide பண்றோம் */
+/* Sidebar toggle button hide */
 [data-testid="collapsedControl"] {
     display: none !important;
 }
