@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDA Correlation Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg: #08090d;
+  --s1: #0f1117;
+  --s2: #161922;
+  --border: #1e2230;
+  --text: #e2e4ef;
+  --muted: #5a5f7a;
+  --dim: #2e3347;
+  --green: #00f5a0;
+  --blue: #0ea5e9;
+  --purple: #a855f7;
+  --orange: #fb923c;
+  --red: #f43f5e;
+  --yellow: #fbbf24;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.4;
+}
+
+/* ── HEADER ── */
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: #08090dee;
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo-group { display: flex; align-items: center; gap: 14px; }
+.logo-badge {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 0 20px #00f5a040;
+}
+.logo-title { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+.logo-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  letter-spacing: 2px; text-transform: uppercase; margin-top: 2px;
+}
+.header-tags { display: flex; gap: 8px; }
+.tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; padding: 4px 10px;
+  border-radius: 20px; border: 1px solid var(--border);
+  color: var(--muted); letter-spacing: 1px;
+}
+.tag.live { border-color: var(--green)44; color: var(--green); }
+.tag.live::before { content: '● '; }
+
+/* ── MAIN ── */
+main { padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; position: relative; z-index: 1; }
+
+/* ── SECTION LABEL ── */
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  letter-spacing: 3px; text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ── KPI STRIP ── */
+.kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kpi {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 18px;
+  position: relative; overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s;
+  animation: fadeUp 0.5s ease both;
+}
+.kpi:hover { transform: translateY(-2px); border-color: var(--accent, var(--green)); }
+.kpi::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent, var(--green)), transparent);
+}
+.kpi-icon { font-size: 22px; margin-bottom: 10px; }
+.kpi-val { font-size: 30px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; }
+.kpi-lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 6px; letter-spacing: 1px; }
+
+@keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── GRID LAYOUTS ── */
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-big { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+
+/* ── CARD ── */
+.card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px;
+  animation: fadeUp 0.6s ease both;
+}
+.card-title { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.card-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  margin-top: 3px; margin-bottom: 18px;
+}
+canvas { max-height: 240px; }
+.card.tall canvas { max-height: 320px; }
+.card.xl canvas { max-height: 400px; }
+
+/* ── CORRELATION HEATMAP ── */
+.heatmap-wrap { overflow-x: auto; }
+.heatmap-grid {
+  display: grid;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  gap: 2px;
+  min-width: 600px;
+}
+.hm-cell {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  font-weight: 600;
+  transition: transform 0.15s;
+  cursor: default;
+  position: relative;
+}
+.hm-cell:hover { transform: scale(1.1); z-index: 10; }
+.hm-label {
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 8px;
+  font-size: 9px; color: var(--muted);
+  white-space: nowrap;
+}
+.hm-top-label {
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 4px;
+  font-size: 9px; color: var(--muted);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  height: 80px;
+}
+
+/* ── CORRELATION BAR ── */
+.corr-list { display: flex; flex-direction: column; gap: 10px; }
+.corr-item { display: flex; flex-direction: column; gap: 4px; }
+.corr-header { display: flex; justify-content: space-between; align-items: center; }
+.corr-name { font-size: 12px; font-weight: 600; }
+.corr-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 600;
+}
+.corr-track {
+  height: 6px; background: var(--dim);
+  border-radius: 3px; overflow: hidden;
+  position: relative;
+}
+.corr-fill {
+  height: 100%; border-radius: 3px;
+  transition: width 1s ease;
+}
+
+/* ── INSIGHT CARDS ── */
+.insights { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.insight {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.insight-icon {
+  font-size: 22px; flex-shrink: 0;
+  width: 40px; height: 40px;
+  background: var(--s1); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.insight-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.insight-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* ── TEACHER TABLE ── */
+.teacher-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.teacher-table th {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1.5px;
+  padding: 0 14px 12px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.teacher-table td { padding: 11px 14px; border-bottom: 1px solid var(--border)55; }
+.teacher-table tr:last-child td { border-bottom: none; }
+.teacher-table tr:hover td { background: #ffffff04; }
+.tid {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--purple);
+  font-weight: 600;
+}
+.exc-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--green)15; border: 1px solid var(--green)30;
+  border-radius: 20px; padding: 2px 8px;
+  font-size: 11px; color: var(--green);
+  font-family: 'JetBrains Mono', monospace;
+}
+.mini-bar { width: 70px; height: 4px; background: var(--dim); border-radius: 2px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.mini-fill { height: 100%; border-radius: 2px; }
+
+/* ── FOOTER ── */
+footer {
+  padding: 20px 32px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-group">
+    <div class="logo-badge">📐</div>
+    <div>
+      <div class="logo-title">EDA Correlation Dashboard</div>
+      <div class="logo-sub">Teaching Quality · CEMP Dataset · 1000 Records</div>
+    </div>
+  </div>
+  <div class="header-tags">
+    <span class="tag live">Python EDA</span>
+    <span class="tag">Step 6</span>
+    <span class="tag">Correlation Analysis</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- KPI STRIP -->
+  <div>
+    <div class="section-label">Overview Metrics</div>
+    <div class="kpi-strip">
+      <div class="kpi" style="--accent:var(--green); animation-delay:0.05s">
+        <div class="kpi-icon">📋</div>
+        <div class="kpi-val" style="color:var(--green)">1000</div>
+        <div class="kpi-lbl">Total Records</div>
+      </div>
+      <div class="kpi" style="--accent:var(--blue); animation-delay:0.1s">
+        <div class="kpi-icon">🏆</div>
+        <div class="kpi-val" style="color:var(--blue)">76</div>
+        <div class="kpi-lbl">Excellent</div>
+      </div>
+      <div class="kpi" style="--accent:var(--purple); animation-delay:0.15s">
+        <div class="kpi-icon">✅</div>
+        <div class="kpi-val" style="color:var(--purple)">901</div>
+        <div class="kpi-lbl">Good</div>
+      </div>
+      <div class="kpi" style="--accent:var(--orange); animation-delay:0.2s">
+        <div class="kpi-icon">⚠️</div>
+        <div class="kpi-val" style="color:var(--orange)">23</div>
+        <div class="kpi-lbl">Average</div>
+      </div>
+      <div class="kpi" style="--accent:var(--yellow); animation-delay:0.25s">
+        <div class="kpi-icon">🔗</div>
+        <div class="kpi-val" style="color:var(--yellow)">0.37</div>
+        <div class="kpi-lbl">Top Correlation</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEATMAP + CORR BARS -->
+  <div class="grid-big">
+
+    <!-- HEATMAP -->
+    <div class="card xl">
+      <div class="card-title">Feature Correlation Heatmap</div>
+      <div class="card-sub">Target: Teaching Quality (Encoded) · Pearson r</div>
+      <div class="heatmap-wrap">
+        <div id="heatmapContainer"></div>
+      </div>
+    </div>
+
+    <!-- CORRELATION WITH QUALITY -->
+    <div class="card">
+      <div class="card-title">Correlation with Teaching Quality</div>
+      <div class="card-sub">Sorted by Absolute Value · r score</div>
+      <div class="corr-list" id="corrList"></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Quality Distribution</div>
+      <div class="card-sub">Count by category</div>
+      <canvas id="qualDonut"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Semester Trends</div>
+      <div class="card-sub">Avg student score by semester</div>
+      <canvas id="semLine"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Quality per Semester</div>
+      <div class="card-sub">Stacked breakdown</div>
+      <canvas id="semStack"></canvas>
+    </div>
+  </div>
+
+  <!-- RADAR + SCATTER -->
+  <div class="grid-2">
+    <div class="card tall">
+      <div class="card-title">Feature Radar by Quality</div>
+      <div class="card-sub">Normalized avg values · Excellent vs Good vs Average</div>
+      <canvas id="radarChart"></canvas>
+    </div>
+    <div class="card tall">
+      <div class="card-title">Score vs Evaluation</div>
+      <div class="card-sub">Scatter · Color = Teaching Quality</div>
+      <canvas id="scatterChart"></canvas>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div>
+    <div class="section-label">Key Insights from EDA</div>
+    <div class="insights">
+      <div class="insight">
+        <div class="insight-icon">🥇</div>
+        <div>
+          <div class="insight-title" style="color:var(--green)">Student Score → Top Predictor</div>
+          <div class="insight-text">r = 0.373 — Highest correlation with Teaching Quality. High-scoring students mostly have Excellent teachers.</div>
+        </div>
+      </div>
+      <div class="insight">
+        <div class="insight-icon">📊</div>
+        <div>
+          <div class="insight-title" style="color:var(--blue)">Eval Score Matters</div>
+          <div class="insight-text">r = 0.344 — Teacher Evaluation Score strongly predicts quality. Good reviews = Good teaching.</div>
+        </div>
+      </div>
+      <div class="insight">
+        <div class="insight-icon">💻</div>
+        <div>
+          <div class="insight-title" style="color:var(--purple)">Tech Integration Helps</div>
+          <div class="insight-text">r = 0.273 — Teachers using tech more tend to get better quality ratings consistently.</div>
+        </div>
+      </div>
+      <div class="insight">
+        <div class="insight-icon">📅</div>
+        <div>
+          <div class="insight-title" style="color:var(--yellow)">Experience ≠ Quality</div>
+          <div class="insight-text">r = 0.017 — Teaching Experience Years has almost zero correlation. Experienced ≠ Better!</div>
+        </div>
+      </div>
+      <div class="insight">
+        <div class="insight-icon">📚</div>
+        <div>
+          <div class="insight-title" style="color:var(--orange)">Research = Negative!</div>
+          <div class="insight-text">r = -0.02 — More research publications slightly hurts teaching quality. Research vs Teaching tradeoff!</div>
+        </div>
+      </div>
+      <div class="insight">
+        <div class="insight-icon">🎯</div>
+        <div>
+          <div class="insight-title" style="color:var(--red)">Attendance Moderate</div>
+          <div class="insight-text">r = 0.207 — Attendance helps but isn't everything. Quality depends more on engagement & scores.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEACHER TABLE -->
+  <div class="card">
+    <div class="card-title">Teacher Performance Summary</div>
+    <div class="card-sub">Sorted by Excellent Count · All 50 Teachers</div>
+    <div style="overflow-x:auto">
+      <table class="teacher-table">
+        <thead>
+          <tr>
+            <th>Teacher ID</th>
+            <th>Avg Student Score</th>
+            <th>Avg Eval Score</th>
+            <th>Avg Attendance</th>
+            <th>Excellent Sessions</th>
+            <th>Total Sessions</th>
+          </tr>
+        </thead>
+        <tbody id="teacherBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>CEMP Teaching Quality EDA · Python Analysis Step 6</span>
+  <span>Correlation Matrix · 11 Features · 1000 Records</span>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const CORRS = {"Student_Avg_Score":0.373,"Teacher_Evaluation_Score":0.344,"Attendance_Rate":0.207,"Student_Feedback_Rating":0.226,"Course_Completion_Rate":0.104,"Interactive_Sessions_Percent":0.117,"Assignments_On_Time_Percent":0.04,"Teaching_Experience_Years":0.017,"Research_Publications":-0.02,"Tech_Integration_Score":0.273};
+
+const MATRIX = {"Student_Avg_Score":{"Student_Avg_Score":1.0,"Teacher_Evaluation_Score":0.06,"Attendance_Rate":-0.02,"Student_Feedback_Rating":-0.03,"Course_Completion_Rate":0.01,"Interactive_Sessions_Percent":0.01,"Assignments_On_Time_Percent":-0.06,"Teaching_Experience_Years":-0.0,"Research_Publications":0.04,"Tech_Integration_Score":0.02,"Quality_Encoded":0.37},"Teacher_Evaluation_Score":{"Student_Avg_Score":0.06,"Teacher_Evaluation_Score":1.0,"Attendance_Rate":0.02,"Student_Feedback_Rating":0.05,"Course_Completion_Rate":-0.02,"Interactive_Sessions_Percent":-0.02,"Assignments_On_Time_Percent":0.03,"Teaching_Experience_Years":-0.04,"Research_Publications":-0.03,"Tech_Integration_Score":0.03,"Quality_Encoded":0.34},"Attendance_Rate":{"Student_Avg_Score":-0.02,"Teacher_Evaluation_Score":0.02,"Attendance_Rate":1.0,"Student_Feedback_Rating":-0.02,"Course_Completion_Rate":-0.0,"Interactive_Sessions_Percent":-0.03,"Assignments_On_Time_Percent":-0.04,"Teaching_Experience_Years":0.02,"Research_Publications":-0.02,"Tech_Integration_Score":0.04,"Quality_Encoded":0.21},"Student_Feedback_Rating":{"Student_Avg_Score":-0.03,"Teacher_Evaluation_Score":0.05,"Attendance_Rate":-0.02,"Student_Feedback_Rating":1.0,"Course_Completion_Rate":-0.06,"Interactive_Sessions_Percent":0.03,"Assignments_On_Time_Percent":-0.04,"Teaching_Experience_Years":0.05,"Research_Publications":0.03,"Tech_Integration_Score":0.0,"Quality_Encoded":0.23},"Course_Completion_Rate":{"Student_Avg_Score":0.01,"Teacher_Evaluation_Score":-0.02,"Attendance_Rate":-0.0,"Student_Feedback_Rating":-0.06,"Course_Completion_Rate":1.0,"Interactive_Sessions_Percent":0.02,"Assignments_On_Time_Percent":-0.07,"Teaching_Experience_Years":-0.07,"Research_Publications":-0.07,"Tech_Integration_Score":0.04,"Quality_Encoded":0.1},"Interactive_Sessions_Percent":{"Student_Avg_Score":0.01,"Teacher_Evaluation_Score":-0.02,"Attendance_Rate":-0.03,"Student_Feedback_Rating":0.03,"Course_Completion_Rate":0.02,"Interactive_Sessions_Percent":1.0,"Assignments_On_Time_Percent":-0.0,"Teaching_Experience_Years":0.0,"Research_Publications":0.01,"Tech_Integration_Score":0.05,"Quality_Encoded":0.12},"Assignments_On_Time_Percent":{"Student_Avg_Score":-0.06,"Teacher_Evaluation_Score":0.03,"Attendance_Rate":-0.04,"Student_Feedback_Rating":-0.04,"Course_Completion_Rate":-0.07,"Interactive_Sessions_Percent":-0.0,"Assignments_On_Time_Percent":1.0,"Teaching_Experience_Years":-0.09,"Research_Publications":-0.07,"Tech_Integration_Score":0.05,"Quality_Encoded":0.04},"Teaching_Experience_Years":{"Student_Avg_Score":-0.0,"Teacher_Evaluation_Score":-0.04,"Attendance_Rate":0.02,"Student_Feedback_Rating":0.05,"Course_Completion_Rate":-0.07,"Interactive_Sessions_Percent":0.0,"Assignments_On_Time_Percent":-0.09,"Teaching_Experience_Years":1.0,"Research_Publications":0.05,"Tech_Integration_Score":0.01,"Quality_Encoded":0.02},"Research_Publications":{"Student_Avg_Score":0.04,"Teacher_Evaluation_Score":-0.03,"Attendance_Rate":-0.02,"Student_Feedback_Rating":0.03,"Course_Completion_Rate":-0.07,"Interactive_Sessions_Percent":0.01,"Assignments_On_Time_Percent":-0.07,"Teaching_Experience_Years":0.05,"Research_Publications":1.0,"Tech_Integration_Score":0.03,"Quality_Encoded":-0.02},"Tech_Integration_Score":{"Student_Avg_Score":0.02,"Teacher_Evaluation_Score":0.03,"Attendance_Rate":0.04,"Student_Feedback_Rating":0.0,"Course_Completion_Rate":0.04,"Interactive_Sessions_Percent":0.05,"Assignments_On_Time_Percent":0.05,"Teaching_Experience_Years":0.01,"Research_Publications":0.03,"Tech_Integration_Score":1.0,"Quality_Encoded":0.27},"Quality_Encoded":{"Student_Avg_Score":0.37,"Teacher_Evaluation_Score":0.34,"Attendance_Rate":0.21,"Student_Feedback_Rating":0.23,"Course_Completion_Rate":0.1,"Interactive_Sessions_Percent":0.12,"Assignments_On_Time_Percent":0.04,"Teaching_Experience_Years":0.02,"Research_Publications":-0.02,"Tech_Integration_Score":0.27,"Quality_Encoded":1.0}};
+
+const SEMSTATS = {"2024-Fall":{"Student_Avg_Score":76.02,"Teacher_Evaluation_Score":7.38,"Attendance_Rate":85.04,"count":348,"quality":{"Good":313,"Average":7,"Excellent":28}},"2024-Spring":{"Student_Avg_Score":75.79,"Teacher_Evaluation_Score":7.53,"Attendance_Rate":84.52,"count":339,"quality":{"Good":297,"Excellent":32,"Average":10}},"2025-Spring":{"Student_Avg_Score":75.04,"Teacher_Evaluation_Score":7.44,"Attendance_Rate":85.25,"count":313,"quality":{"Excellent":16,"Good":291,"Average":6}}};
+
+const TEACHERS = {"T039":{"avg_score":76.6,"avg_eval":7.49,"avg_attend":87.5,"excellent_count":1,"total":25},"T029":{"avg_score":81.7,"avg_eval":7.75,"avg_attend":87.0,"excellent_count":3,"total":19},"T015":{"avg_score":78.2,"avg_eval":6.93,"avg_attend":84.5,"excellent_count":2,"total":16},"T043":{"avg_score":78.7,"avg_eval":7.85,"avg_attend":83.4,"excellent_count":2,"total":11},"T008":{"avg_score":74.2,"avg_eval":7.78,"avg_attend":83.5,"excellent_count":4,"total":22},"T021":{"avg_score":72.5,"avg_eval":7.45,"avg_attend":86.3,"excellent_count":2,"total":18},"T019":{"avg_score":79.0,"avg_eval":7.45,"avg_attend":88.2,"excellent_count":1,"total":19},"T023":{"avg_score":76.7,"avg_eval":7.81,"avg_attend":87.0,"excellent_count":3,"total":23},"T011":{"avg_score":79.8,"avg_eval":6.95,"avg_attend":84.7,"excellent_count":1,"total":16},"T024":{"avg_score":76.3,"avg_eval":7.32,"avg_attend":85.8,"excellent_count":1,"total":23},"T036":{"avg_score":77.9,"avg_eval":7.55,"avg_attend":82.8,"excellent_count":0,"total":21},"T040":{"avg_score":78.1,"avg_eval":7.78,"avg_attend":83.6,"excellent_count":2,"total":16},"T003":{"avg_score":73.9,"avg_eval":7.37,"avg_attend":85.0,"excellent_count":0,"total":22},"T022":{"avg_score":76.8,"avg_eval":7.68,"avg_attend":84.0,"excellent_count":2,"total":21},"T002":{"avg_score":75.7,"avg_eval":7.59,"avg_attend":83.7,"excellent_count":0,"total":21},"T044":{"avg_score":77.0,"avg_eval":7.8,"avg_attend":84.8,"excellent_count":1,"total":21},"T030":{"avg_score":76.8,"avg_eval":7.34,"avg_attend":81.8,"excellent_count":1,"total":18},"T038":{"avg_score":70.5,"avg_eval":7.1,"avg_attend":82.7,"excellent_count":0,"total":14},"T033":{"avg_score":76.3,"avg_eval":6.9,"avg_attend":85.2,"excellent_count":3,"total":27},"T012":{"avg_score":74.1,"avg_eval":7.28,"avg_attend":85.4,"excellent_count":3,"total":21},"T025":{"avg_score":76.6,"avg_eval":7.66,"avg_attend":83.3,"excellent_count":4,"total":24},"T049":{"avg_score":77.4,"avg_eval":7.16,"avg_attend":83.3,"excellent_count":2,"total":27},"T027":{"avg_score":77.1,"avg_eval":7.35,"avg_attend":85.9,"excellent_count":2,"total":16},"T042":{"avg_score":76.5,"avg_eval":7.14,"avg_attend":85.4,"excellent_count":2,"total":17},"T028":{"avg_score":73.8,"avg_eval":7.69,"avg_attend":85.6,"excellent_count":3,"total":29},"T016":{"avg_score":72.6,"avg_eval":7.16,"avg_attend":83.2,"excellent_count":1,"total":21},"T047":{"avg_score":72.9,"avg_eval":7.34,"avg_attend":85.1,"excellent_count":0,"total":26},"T037":{"avg_score":78.1,"avg_eval":7.59,"avg_attend":82.9,"excellent_count":0,"total":25},"T007":{"avg_score":75.4,"avg_eval":8.31,"avg_attend":85.1,"excellent_count":2,"total":14},"T009":{"avg_score":75.4,"avg_eval":8.04,"avg_attend":82.5,"excellent_count":1,"total":17},"T018":{"avg_score":76.6,"avg_eval":7.59,"avg_attend":82.0,"excellent_count":0,"total":16},"T004":{"avg_score":75.2,"avg_eval":7.81,"avg_attend":82.4,"excellent_count":0,"total":16},"T014":{"avg_score":75.8,"avg_eval":7.41,"avg_attend":87.8,"excellent_count":1,"total":18},"T050":{"avg_score":78.4,"avg_eval":7.03,"avg_attend":86.3,"excellent_count":1,"total":16},"T026":{"avg_score":76.2,"avg_eval":7.35,"avg_attend":86.8,"excellent_count":3,"total":30},"T020":{"avg_score":73.1,"avg_eval":7.43,"avg_attend":85.6,"excellent_count":1,"total":15},"T035":{"avg_score":75.1,"avg_eval":7.72,"avg_attend":85.4,"excellent_count":3,"total":28},"T017":{"avg_score":74.8,"avg_eval":7.6,"avg_attend":84.6,"excellent_count":1,"total":22},"T006":{"avg_score":75.0,"avg_eval":7.43,"avg_attend":84.0,"excellent_count":0,"total":17},"T034":{"avg_score":78.7,"avg_eval":6.49,"avg_attend":82.4,"excellent_count":0,"total":18},"T010":{"avg_score":75.3,"avg_eval":7.42,"avg_attend":85.9,"excellent_count":2,"total":16},"T031":{"avg_score":73.3,"avg_eval":7.23,"avg_attend":85.3,"excellent_count":3,"total":13},"T048":{"avg_score":73.7,"avg_eval":7.52,"avg_attend":84.2,"excellent_count":1,"total":21},"T045":{"avg_score":75.1,"avg_eval":7.47,"avg_attend":86.9,"excellent_count":4,"total":24},"T041":{"avg_score":73.6,"avg_eval":6.98,"avg_attend":83.2,"excellent_count":0,"total":18},"T001":{"avg_score":72.5,"avg_eval":7.5,"avg_attend":86.1,"excellent_count":2,"total":24},"T005":{"avg_score":73.0,"avg_eval":7.2,"avg_attend":82.9,"excellent_count":2,"total":23},"T013":{"avg_score":73.5,"avg_eval":7.03,"avg_attend":84.4,"excellent_count":0,"total":17},"T032":{"avg_score":74.9,"avg_eval":8.0,"avg_attend":91.8,"excellent_count":3,"total":25},"T046":{"avg_score":72.7,"avg_eval":7.5,"avg_attend":83.5,"excellent_count":0,"total":13}};
+
+// ═══════════════════════════════════════════
+// HEATMAP
+// ═══════════════════════════════════════════
+const HM_KEYS = ['Student_Avg_Score','Teacher_Evaluation_Score','Attendance_Rate','Student_Feedback_Rating','Course_Completion_Rate','Interactive_Sessions_Percent','Assignments_On_Time_Percent','Teaching_Experience_Years','Research_Publications','Tech_Integration_Score','Quality_Encoded'];
+const HM_SHORT = ['Avg Score','Eval Score','Attendance','Feedback','Completion','Interactive','Assignments','Experience','Publications','Tech Score','Quality'];
+const CELL = 52;
+
+function corrColor(v) {
+  if (v >= 0.8) return '#f43f5e';
+  if (v >= 0.5) return '#fb923c';
+  if (v >= 0.25) return '#fbbf2488';
+  if (v >= 0.1) return '#fbbf2430';
+  if (v > -0.1) return '#1e2230';
+  if (v > -0.25) return '#0ea5e930';
+  if (v > -0.5) return '#0ea5e966';
+  return '#0ea5e9';
+}
+function textColor(v) {
+  return Math.abs(v) > 0.15 ? '#e2e4ef' : '#5a5f7a';
+}
+
+function buildHeatmap() {
+  const cols = HM_KEYS.length;
+  const container = document.getElementById('heatmapContainer');
+  const totalCols = cols + 1;
+
+  let html = `<div style="display:grid;grid-template-columns:100px repeat(${cols},${CELL}px);gap:2px;font-family:'JetBrains Mono',monospace">`;
+
+  // Top-left empty
+  html += `<div></div>`;
+  // Top labels
+  HM_SHORT.forEach((lbl,i) => {
+    html += `<div style="display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;height:80px">
+      <span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;color:#5a5f7a;white-space:nowrap">${lbl}</span>
+    </div>`;
+  });
+
+  // Rows
+  HM_KEYS.forEach((rowKey, ri) => {
+    // Row label
+    html += `<div style="display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:9px;color:#5a5f7a;white-space:nowrap">${HM_SHORT[ri]}</div>`;
+    // Cells
+    HM_KEYS.forEach((colKey, ci) => {
+      const v = MATRIX[rowKey][colKey];
+      const bg = corrColor(v);
+      const tc = textColor(v);
+      const isQual = rowKey === 'Quality_Encoded' || colKey === 'Quality_Encoded';
+      const border = isQual ? '1px solid #00f5a040' : '1px solid transparent';
+      html += `<div style="
+        width:${CELL}px;height:${CELL}px;
+        background:${bg};
+        border-radius:5px;
+        display:flex;align-items:center;justify-content:center;
+        font-size:9px;font-weight:600;color:${tc};
+        border:${border};
+        transition:transform 0.15s;cursor:default;
+      " title="${rowKey} ↔ ${colKey}: ${v}">${v.toFixed(2)}</div>`;
+    });
+  });
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+// CORR BARS
+// ═══════════════════════════════════════════
+function buildCorrBars() {
+  const sorted = Object.entries(CORRS).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const shortNames = {
+    'Student_Avg_Score':'Student Score',
+    'Teacher_Evaluation_Score':'Eval Score',
+    'Attendance_Rate':'Attendance',
+    'Student_Feedback_Rating':'Feedback Rating',
+    'Course_Completion_Rate':'Completion Rate',
+    'Interactive_Sessions_Percent':'Interactive %',
+    'Assignments_On_Time_Percent':'Assignments OT',
+    'Teaching_Experience_Years':'Experience Yrs',
+    'Research_Publications':'Research Pubs',
+    'Tech_Integration_Score':'Tech Score'
+  };
+  const colors = ['#00f5a0','#0ea5e9','#a855f7','#fbbf24','#fb923c','#f43f5e','#34d399','#60a5fa','#c084fc','#94a3b8'];
+
+  const list = document.getElementById('corrList');
+  list.innerHTML = sorted.map(([k, v], i) => {
+    const pct = Math.abs(v) / 0.4 * 100;
+    const col = v < 0 ? '#f43f5e' : colors[i];
+    return `<div class="corr-item">
+      <div class="corr-header">
+        <span class="corr-name">${shortNames[k]||k}</span>
+        <span class="corr-val" style="color:${col}">${v > 0 ? '+' : ''}${v.toFixed(3)}</span>
+      </div>
+      <div class="corr-track">
+        <div class="corr-fill" style="width:${pct}%;background:${col}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════
+const CD = {
+  plugins: { legend: { labels: { color:'#9ca3c0', font:{family:'Syne',size:11}, boxWidth:10, padding:14 } } },
+  scales: {
+    x: { ticks:{color:'#5a5f7a',font:{size:10}}, grid:{color:'#1e2230'} },
+    y: { ticks:{color:'#5a5f7a',font:{size:10}}, grid:{color:'#1e2230'} }
+  }
+};
+
+// Quality Donut
+new Chart(document.getElementById('qualDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Excellent','Good','Average'],
+    datasets: [{ data:[76,901,23], backgroundColor:['#00f5a0','#0ea5e9','#fb923c'], borderColor:'#0f1117', borderWidth:3, hoverOffset:6 }]
+  },
+  options: { cutout:'72%', plugins:{ legend:{ position:'bottom', labels:{ color:'#9ca3c0', font:{family:'Syne',size:11}, boxWidth:10, padding:14 } } } }
+});
+
+// Semester Line
+const sems = ['2024-Fall','2024-Spring','2025-Spring'];
+const semLabels = ['2024 Fall','2024 Spring','2025 Spring'];
+new Chart(document.getElementById('semLine'), {
+  type: 'line',
+  data: {
+    labels: semLabels,
+    datasets: [
+      { label:'Avg Score', data: sems.map(s=>SEMSTATS[s].Student_Avg_Score), borderColor:'#00f5a0', backgroundColor:'#00f5a015', tension:0.4, pointBackgroundColor:'#00f5a0', pointRadius:5, borderWidth:2.5 },
+      { label:'Attendance', data: sems.map(s=>SEMSTATS[s].Attendance_Rate), borderColor:'#0ea5e9', backgroundColor:'#0ea5e915', tension:0.4, pointBackgroundColor:'#0ea5e9', pointRadius:5, borderWidth:2.5 },
+    ]
+  },
+  options: { ...CD }
+});
+
+// Stacked bar
+new Chart(document.getElementById('semStack'), {
+  type: 'bar',
+  data: {
+    labels: semLabels,
+    datasets: [
+      { label:'Excellent', data: sems.map(s=>SEMSTATS[s].quality.Excellent||0), backgroundColor:'#00f5a099', borderRadius:4 },
+      { label:'Good',      data: sems.map(s=>SEMSTATS[s].quality.Good||0),      backgroundColor:'#0ea5e999', borderRadius:4 },
+      { label:'Average',   data: sems.map(s=>SEMSTATS[s].quality.Average||0),   backgroundColor:'#fb923c99', borderRadius:4 },
+    ]
+  },
+  options: { ...CD, scales:{ x:{...CD.scales.x, stacked:true}, y:{...CD.scales.y, stacked:true} } }
+});
+
+// Radar
+const qAvgs = {
+  Excellent: { score:86.86, eval:8.89, attend:90.08, feedback:4.32, completion:91.45, interactive:75.6, tech:8.31 },
+  Good:      { score:75.06, eval:7.38, attend:84.71, feedback:3.97, completion:90.03, interactive:69.48, tech:6.97 },
+  Average:   { score:61.27, eval:5.49, attend:76.49, feedback:3.57, completion:87.86, interactive:65.28, tech:5.86 }
+};
+function norm(v, min, max) { return ((v-min)/(max-min)*100).toFixed(1); }
+const rLabels = ['Score','Eval','Attend','Feedback','Completion','Interactive','Tech'];
+const rKeys   = ['score','eval','attend','feedback','completion','interactive','tech'];
+const rMin    = [40,3,60,2,70,25,3];
+const rMax    = [100,10,100,5,100,100,10];
+
+new Chart(document.getElementById('radarChart'), {
+  type:'radar',
+  data:{
+    labels: rLabels,
+    datasets:[
+      { label:'Excellent', data: rKeys.map((k,i)=>norm(qAvgs.Excellent[k],rMin[i],rMax[i])), borderColor:'#00f5a0', backgroundColor:'#00f5a020', pointBackgroundColor:'#00f5a0', borderWidth:2 },
+      { label:'Good',      data: rKeys.map((k,i)=>norm(qAvgs.Good[k],rMin[i],rMax[i])),      borderColor:'#0ea5e9', backgroundColor:'#0ea5e920', pointBackgroundColor:'#0ea5e9', borderWidth:2 },
+      { label:'Average',   data: rKeys.map((k,i)=>norm(qAvgs.Average[k],rMin[i],rMax[i])),   borderColor:'#fb923c', backgroundColor:'#fb923c20', pointBackgroundColor:'#fb923c', borderWidth:2 },
+    ]
+  },
+  options:{
+    scales:{ r:{ ticks:{color:'#5a5f7a',backdropColor:'transparent',font:{size:9}}, grid:{color:'#1e2230'}, angleLines:{color:'#1e2230'}, pointLabels:{color:'#9ca3c0',font:{family:'Syne',size:11}} } },
+    plugins:{ legend:{ labels:{ color:'#9ca3c0', font:{family:'Syne',size:11}, boxWidth:10, padding:14 } } }
+  }
+});
+
+// Scatter - use teacher summary as proxy
+const tEntries = Object.entries(TEACHERS);
+const scColors = { 4:'#00f5a0', 3:'#00f5a0', 2:'#0ea5e9', 1:'#0ea5e9', 0:'#5a5f7a' };
+new Chart(document.getElementById('scatterChart'), {
+  type:'scatter',
+  data:{
+    datasets:[
+      { label:'High Excellent', data: tEntries.filter(([,v])=>v.excellent_count>=3).map(([,v])=>({x:v.avg_eval, y:v.avg_score})), backgroundColor:'#00f5a0cc', pointRadius:7 },
+      { label:'Mid Excellent',  data: tEntries.filter(([,v])=>v.excellent_count>=1&&v.excellent_count<3).map(([,v])=>({x:v.avg_eval, y:v.avg_score})), backgroundColor:'#0ea5e9cc', pointRadius:5 },
+      { label:'No Excellent',   data: tEntries.filter(([,v])=>v.excellent_count===0).map(([,v])=>({x:v.avg_eval, y:v.avg_score})), backgroundColor:'#5a5f7acc', pointRadius:4 },
+    ]
+  },
+  options:{
+    ...CD,
+    scales:{
+      x:{...CD.scales.x, title:{display:true,text:'Avg Eval Score',color:'#5a5f7a'}},
+      y:{...CD.scales.y, title:{display:true,text:'Avg Student Score',color:'#5a5f7a'}}
+    }
+  }
+});
+
+// ═══════════════════════════════════════════
+// TEACHER TABLE
+// ═══════════════════════════════════════════
+function buildTeacherTable() {
+  const sorted = Object.entries(TEACHERS).sort((a,b)=>b[1].excellent_count - a[1].excellent_count);
+  const tbody = document.getElementById('teacherBody');
+  tbody.innerHTML = sorted.map(([tid, v]) => {
+    const scorePct = (v.avg_score / 100 * 100).toFixed(0);
+    const scoreCol = v.avg_score >= 80 ? '#00f5a0' : v.avg_score >= 75 ? '#0ea5e9' : '#fb923c';
+    const excStr = v.excellent_count > 0
+      ? `<span class="exc-badge">⭐ ${v.excellent_count}</span>`
+      : `<span style="color:#5a5f7a;font-size:11px;font-family:'JetBrains Mono',monospace">—</span>`;
+    return `<tr>
+      <td class="tid">${tid}</td>
+      <td>
+        <div class="mini-bar"><div class="mini-fill" style="width:${scorePct}%;background:${scoreCol}"></div></div>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px">${v.avg_score}</span>
+      </td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px">${v.avg_eval}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px">${v.avg_attend}%</td>
+      <td>${excStr}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#5a5f7a">${v.total}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+buildHeatmap();
+buildCorrBars();
+buildTeacherTable();
+</script>
+</body>
+</html>
