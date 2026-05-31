@@ -32,10 +32,12 @@ This project analyzes tutor and student interaction data to surface actionable i
 
 ```
 Tutor-Performance-Analysis-Dashboard/
-├── data/                # Raw and processed datasets
-├── notebooks/           # Jupyter notebooks for EDA and modeling
-├── src/                 # Source code (preprocessing, models, utils)
-├── visuals/             # Generated charts and figures
+├── data/                # Raw and processed datasets          
+├── models/              # Source code (preprocessing, models, utils)
+├── pages/               #EDA, Visuals, Predictions
+├── App.py
+├── dashboard.py
+├── analysis.ipynb        
 ├── requirements.txt     # Project dependencies
 └── README.md
 ```
