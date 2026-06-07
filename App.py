@@ -6,6 +6,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+from pathlib import Path
 
 # ── Page Config ──
 st.set_page_config(
@@ -61,10 +62,14 @@ html, body, [class*="css"] {
 </style>
 """, unsafe_allow_html=True)
 
-# ── Load Data ──
+
+# ════════════════════════════════════════
+# LOAD DATA
+# ════════════════════════════════════════
 @st.cache_data
 def load_data():
-    df = pd.read_csv('data\Teaching_Quality_Evaluation_CEMP.csv')
+    csv_path = Path(__file__).parent / "data" / "Teaching_Quality_Evaluation_CEMP.csv"
+    df = pd.read_csv(csv_path)
 
     df['Performance_Score'] = (
         (df['Teacher_Evaluation_Score'] / 10 * 100 * 0.40) +
@@ -91,6 +96,7 @@ def load_data():
         lambda s: '🔴 High Risk' if s >= 60 else '🟡 Medium Risk' if s >= 40 else '🟢 Low Risk'
     )
     return df
+
 
 df = load_data()
 
@@ -158,13 +164,13 @@ with col1:
     st.metric("📋 Total Records", f"{len(df):,}")
 with col2:
     exc = len(df[df['Teaching_Quality'] == 'Excellent'])
-    st.metric("🏆 Excellent", exc, f"{exc/len(df)*100:.1f}%")
+    st.metric("🏆 Excellent", exc, f"{exc/len(df)*100:.1f}%" if len(df) else "0%")
 with col3:
     good = len(df[df['Teaching_Quality'] == 'Good'])
-    st.metric("✅ Good", good, f"{good/len(df)*100:.1f}%")
+    st.metric("✅ Good", good, f"{good/len(df)*100:.1f}%" if len(df) else "0%")
 with col4:
     avg = len(df[df['Teaching_Quality'] == 'Average'])
-    st.metric("⚠️ Average", avg, f"{avg/len(df)*100:.1f}%")
+    st.metric("⚠️ Average", avg, f"{avg/len(df)*100:.1f}%" if len(df) else "0%")
 with col5:
     high_risk = len(df[df['Burnout_Risk'] == '🔴 High Risk'])
     st.metric("🔴 High Burnout Risk", high_risk)
@@ -223,6 +229,14 @@ st.markdown("---")
 # ════════════════════════════════════════
 # RAW DATA PREVIEW
 # ════════════════════════════════════════
+st.markdown("### 🗂️ Raw Data Preview")
+st.dataframe(df.head(50), use_container_width=True, hide_index=True)
+
+st.markdown("---")
+
+# ════════════════════════════════════════
+# EXTRA STYLING
+# ════════════════════════════════════════
 st.markdown("""
 <style>
 /* Sidebar always visible */
@@ -234,7 +248,7 @@ st.markdown("""
     border-right: 1px solid #1e2230 !important;
 }
 
-/* Sidebar toggle button hide பண்றோம் */
+/* Hide sidebar toggle button */
 [data-testid="collapsedControl"] {
     display: none !important;
 }

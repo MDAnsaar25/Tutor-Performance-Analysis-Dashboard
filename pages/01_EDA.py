@@ -7,6 +7,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
+from pathlib import Path
 
 st.set_page_config(page_title="EDA", page_icon="📊", layout="wide")
 
@@ -24,7 +25,8 @@ st.markdown("""
 # ── Load Data ──
 @st.cache_data
 def load_data():
-    df = pd.read_csv('Teaching_Quality_Evaluation_CEMP.csv')
+    csv_path = Path(__file__).parent.parent / "data" / "Teaching_Quality_Evaluation_CEMP.csv"
+    df = pd.read_csv(csv_path)
     df['Performance_Score'] = (
         (df['Teacher_Evaluation_Score'] / 10 * 100 * 0.40) +
         (df['Attendance_Rate'] * 0.30) +
